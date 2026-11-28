@@ -135,8 +135,8 @@ panel.
   live freezes the drag itself on macOS 27 — the window stops following
   the mouse after a few pixels — so the panel relayouts from a timer once
   the drag is done. Resizing is live as usual on Windows.
-- Tested on After Effects 27.0.0 on macOS 27.2.1 (Apple Silicon), and on
-  After Effects 2026 (26.3) on Windows.
+- Tested on After Effects 27.0.0, on macOS 27.2.1 (Apple Silicon) and on
+  Windows 11.
 
 ## Status
 
