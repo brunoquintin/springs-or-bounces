@@ -129,6 +129,12 @@ panel.
 - The buttons are a fixed 60 × 36 px and stack vertically when the panel
   is taller than it is wide. Icon and border colours follow your After
   Effects UI brightness preference.
+- On macOS the panel settles into its new size, button stacking included,
+  a fraction of a second after you release the window edge, instead of
+  following the drag. Attaching a ScriptUI resize handler to follow it
+  live freezes the drag itself on macOS 27 — the window stops following
+  the mouse after a few pixels — so the panel relayouts from a timer once
+  the drag is done. Resizing is live as usual on Windows.
 - Tested on After Effects 2026 (26.3) on Windows and macOS.
 
 ## Status

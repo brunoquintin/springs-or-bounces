@@ -1,6 +1,6 @@
 ﻿/*
 ================================================================================
-    Springs or Bounces  v1.6
+    Springs or Bounces  v1.6.1
     Physical follow-through for any keyframed property, in one click.
 
     Adobe After Effects script (ExtendScript, based on ECMAScript 3).
@@ -1667,7 +1667,7 @@
 
         panel.layout.layout(true);
         reOrientButtons();
-        panel.onResizing = panel.onResize = reOrientButtons;
+        installResizeHandling(panel, reOrientButtons);
     }
 
     function buildAccessPanel() {// Build the panel that prompts the user to enable the preference to allow scripts to write files, with buttons to open the preferences and check again
@@ -1694,8 +1694,8 @@
             app.executeCommand(3216);
         };
 
-        // buildMainPanel installs its own resize handler; restore the plain one.
-        panel.onResizing = panel.onResize = function () { this.layout.resize(); };
+        // buildMainPanel installs its own relayout callback; restore the plain one.
+        installResizeHandling(panel);
 
         relaunchButton.onClick = function () {
             if (typeof app.scheduleTask === "function") {
@@ -1718,9 +1718,80 @@
         }
     }
 
+    // --- Resize handling: live on Windows, timer-driven on macOS ----------
+    // On macOS 27, ANY ScriptUI resize event that fires while a FLOATING
+    // palette is being dragged kills the drag itself: the window stops
+    // following the mouse after a few pixels, and has to be released and
+    // grabbed again. Docked panels are fine, and Windows is fine. See
+    // docs/extendscript-pitfalls.md, "On macOS 27, dragging a floating
+    // palette's edge dies as soon as any ScriptUI callback fires during the
+    // drag".
+    //
+    // So on macOS no resize handler is attached at all; an app.scheduleTask
+    // tick watches the window's reported size and relayouts when it changes.
+    // After Effects only publishes the new size once the drag is over, so the
+    // content catches up about one tick after the mouse is released.
+    //
+    // This panel swaps its layout between buildMainPanel and buildAccessPanel,
+    // so installResizeHandling is called again on each rebuild and cancels the
+    // previous tick first.
+    //
+    // If Adobe or Apple ever fix this, delete the macOS branch and keep the
+    // Windows one.
+
+    var IS_MAC = ($.os.toLowerCase().indexOf("mac") !== -1);
+    var MAC_TICK_NAME = "__springsOrBouncesMacResizeTick";
+    var macTaskId = null;
+
+    function stopMacResizeWatch() {
+        if (macTaskId !== null) {
+            try { app.cancelTask(macTaskId); } catch (e) {}
+            macTaskId = null;
+        }
+    }
+
+    function installResizeHandling(target, relayout) {
+        var doRelayout = relayout || function () { target.layout.resize(); };
+
+        if (!IS_MAC || typeof app.scheduleTask !== "function") {
+            target.onResizing = target.onResize = function () { doRelayout(); };
+            return;
+        }
+
+        target.onResizing = undefined;
+        target.onResize   = undefined;
+        stopMacResizeWatch();
+
+        var lastSize = "";
+        $.global[MAC_TICK_NAME] = function () {
+            try {
+                var s = target.size[0] + "x" + target.size[1];
+                if (s !== lastSize) {
+                    lastSize = s;
+                    doRelayout();
+                    // The relayout can change the size itself - layout(true)
+                    // resizes a palette to its preferred size - so adopt the
+                    // result, or the next tick would relayout again forever.
+                    lastSize = target.size[0] + "x" + target.size[1];
+                }
+            } catch (e) {}
+        };
+
+        try {
+            macTaskId = app.scheduleTask("$.global." + MAC_TICK_NAME + "();", 100, true);
+        } catch (e) {}
+
+        if (target instanceof Window) {
+            target.onClose = function () {
+                stopMacResizeWatch();   // a repeating task outlives the window
+                return true;
+            };
+        }
+    }
+
     // Main
     var panel = (thisObj instanceof Panel) ? thisObj : new Window("palette", "Springs or Bounces", undefined, { resizeable: true });
-    panel.onResizing = panel.onResize = function () { this.layout.resize(); };
+    installResizeHandling(panel);
 
     rebuildPanel();
 
